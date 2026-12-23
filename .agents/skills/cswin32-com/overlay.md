@@ -15,7 +15,7 @@ and its sibling pages are a **pinned copy of the portable core** from
 
 ## madowaku uses 0.3.287+ IComIID generation
 
-madowaku pins **CsWin32 0.3.321** (see
+madowaku pins **CsWin32 0.3.382** (see
 [Directory.Packages.props](../../../Directory.Packages.props)), which is **past
 0.3.287**, so the generator emits `IComIID` on all three madowaku library TFMs
 and attaches it to every generated COM struct automatically - the 0.3.287+ path
@@ -63,13 +63,21 @@ implementation derives from `ComWrappers`, calls `GetIUnknownImpl`, and writes
 the canonical `QueryInterface`, `AddRef`, and `Release` entry points into the
 generated vtable.
 
-Keep this hook in madowaku. A downstream extender's generated `IVTable` support
-calls the owner assembly's `ComHelpers.PopulateIUnknown<T>()`; partial methods do
-not span assemblies, so an implementation in the extender cannot satisfy the
-owner declaration. The hook is `#if NET` because the net472 `ComWrappers` shim
-cannot provide real CCW vtables. Shared imported COM structs and lifecycle
-helpers likewise stay in madowaku; downstream packages add behavior with
-extension blocks or use uniquely named implementation-only CCW provider types.
+Keep this hook in madowaku. Partial methods do not span assemblies, so an
+implementation in a downstream extender cannot satisfy the owner declaration.
+The hook is `#if NET` because the net472 `ComWrappers` shim cannot provide real
+CCW vtables.
+
+On .NET 10, madowaku declares the public `IVTable` interfaces by hand
+([IVTable{TComInterface,TVTable}.cs](<../../../madowaku/Windows/Win32/IVTable{TComInterface,TVTable}.cs>)),
+so CsWin32 does not generate them in madowaku or in a downstream extender. The
+extender's CCW-capable generated structs implement `PopulateVTable`, and
+madowaku's `IVTable<TComInterface, TVTable>` calls
+`ComHelpers.PopulateIUnknown<T>()`.
+
+Shared imported COM structs and lifecycle helpers likewise stay in madowaku;
+downstream packages add behavior with extension blocks or use uniquely named
+implementation-only CCW provider types.
 
 The thirtytwo migration exercised this boundary with a local `IDispatchCcw`
 provider while runtime pointers remained madowaku's imported `IDispatch`. It
